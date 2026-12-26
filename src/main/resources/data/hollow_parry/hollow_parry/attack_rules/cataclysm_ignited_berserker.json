@@ -1,0 +1,42 @@
+{
+  "entity": "cataclysm:ignited_berserker",
+  "provider": "cataclysm_state",
+  "replace": false,
+  "freeze_mob_on_parry": true,
+  "reach_bonus": 1.2,
+  "damage_immune_grace_ticks": 2,
+  "attacks": [
+    {
+      "id": "1",
+      "label": "X-Slash Dual Blades (交叉双刀斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 12, "hit_tick": 17, "label": "xslash_1" },
+        { "start_tick": 30, "hit_tick": 35, "label": "xslash_2" }
+      ]
+    },
+    {
+      "id": "5",
+      "label": "Sword Dance Left (左起手四连剑舞)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 9, "hit_tick": 13, "label": "left_1" },
+        { "start_tick": 16, "hit_tick": 20, "label": "left_2" },
+        { "start_tick": 21, "hit_tick": 25, "label": "left_3" },
+        { "start_tick": 26, "hit_tick": 30, "label": "left_4" }
+      ]
+    },
+    {
+      "id": "6",
+      "label": "Sword Dance Right (右起手四连剑舞)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 13, "hit_tick": 17, "label": "right_1" },
+        { "start_tick": 21, "hit_tick": 25, "label": "right_2" },
+        { "start_tick": 24, "hit_tick": 28, "label": "right_3" },
+        { "start_tick": 31, "hit_tick": 35, "label": "right_4" }
+      ]
+    },
+    { "id": "3", "label": "Mixer Whirlwind (高速绞肉旋风 - 不可拼刀)", "parryable": false }
+  ]
+}

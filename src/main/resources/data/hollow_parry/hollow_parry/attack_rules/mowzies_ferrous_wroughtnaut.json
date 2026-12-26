@@ -1,0 +1,43 @@
+{
+  "entity": "mowziesmobs:ferrous_wroughtnaut",
+  "provider": "mowzies_llibrary",
+  "replace": false,
+  "freeze_mob_on_parry": false,
+  "reach_bonus": 2.2,
+  "damage_immune_grace_ticks": 2,
+  "attacks": [
+    {
+      "id": "ATTACK_ANIMATION",
+      "label": "Wrought Axe Horizontal Sweep 1 (巨斧一连横扫)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 21, "hit_tick": 27, "label": "axe_sweep_1" }
+      ]
+    },
+    {
+      "id": "ATTACK_TWICE_ANIMATION",
+      "label": "Wrought Axe Backhand Sweep 2 (巨斧二连反手横扫)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 7, "hit_tick": 12, "label": "axe_sweep_2" }
+      ]
+    },
+    {
+      "id": "ATTACK_THRICE_ANIMATION",
+      "label": "Wrought Axe Spinning Cleave 3 (巨斧三连回旋重扫)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 18, "hit_tick": 24, "label": "axe_sweep_3" }
+      ]
+    },
+    {
+      "id": "VERTICAL_ATTACK_ANIMATION",
+      "label": "Wrought Axe Vertical Cleave (巨斧重竖劈)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 21, "hit_tick": 27, "label": "axe_vertical_cleave" }
+      ]
+    },
+    { "id": "STOMP_ATTACK_ANIMATION", "label": "Ground Stomp Shockwave (重踏震波 - 不可拼刀)", "parryable": false }
+  ]
+}

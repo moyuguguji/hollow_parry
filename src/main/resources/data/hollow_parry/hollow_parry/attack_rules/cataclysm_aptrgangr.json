@@ -1,0 +1,29 @@
+{
+  "entity": "cataclysm:aptrgangr",
+  "provider": "cataclysm_state",
+  "replace": false,
+  "freeze_mob_on_parry": false,
+  "reach_bonus": 1.6,
+  "damage_immune_grace_ticks": 2,
+  "attacks": [
+    {
+      "id": "1",
+      "label": "Greataxe Right Swing (巨斧横扫)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 10, "hit_tick": 15, "label": "axe_swing" }
+      ]
+    },
+    {
+      "id": "5",
+      "label": "Charge End Uppercut Cleave (冲锋收尾上挑斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 1, "hit_tick": 4, "label": "charge_upper_cleave" }
+      ]
+    },
+    { "id": "2", "label": "Ground Smash (巨斧砸地震波 - 不可拼刀)", "parryable": false },
+    { "id": "4", "label": "Shoulder Charge (冲撞 - 不可拼刀)", "parryable": false },
+    { "id": "6", "label": "Charge Impact (冲撞撞击 - 不可拼刀)", "parryable": false }
+  ]
+}

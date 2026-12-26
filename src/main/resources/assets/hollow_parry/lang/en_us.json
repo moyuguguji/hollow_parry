@@ -1,0 +1,5 @@
+{
+  "hollow_parry.configuration.title": "Hollow Parry Configuration",
+  "hollow_parry.configuration.section.hollow.parry.server.toml": "Server Settings",
+  "hollow_parry.configuration.section.hollow.parry.client.toml": "Client Settings"
+}

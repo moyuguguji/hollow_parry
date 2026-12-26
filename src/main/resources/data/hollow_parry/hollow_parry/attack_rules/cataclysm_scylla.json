@@ -1,0 +1,57 @@
+{
+  "entity": "cataclysm:scylla",
+  "provider": "cataclysm_state",
+  "replace": false,
+  "freeze_mob_on_parry": false,
+  "reach_bonus": 2.0,
+  "damage_immune_grace_ticks": 2,
+  "attacks": [
+    {
+      "id": "1",
+      "label": "Cross Swing 1 (十字挥斩 1)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 10, "hit_tick": 15, "label": "cross_swing_1" }
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Cross Swing 2 (十字挥斩 2)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 10, "hit_tick": 15, "label": "cross_swing_2" }
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Double Swing (二连挥斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 11, "hit_tick": 16, "label": "double_swing_1" },
+        { "start_tick": 25, "hit_tick": 30, "label": "double_swing_2" }
+      ]
+    },
+    {
+      "id": "4",
+      "label": "Swing Into Smash (首段挥斩可拼，二段砸地不可拼)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 11, "hit_tick": 16, "label": "swing_before_smash" }
+      ]
+    },
+    {
+      "id": "20",
+      "label": "Electric Whip Strike (雷鞭抽击)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 16, "hit_tick": 21, "label": "electric_whip" }
+      ]
+    },
+    { "id": "5", "label": "Anchor Smash (船锚砸地 - 不可拼刀)", "parryable": false },
+    { "id": "8", "label": "Wave Attack (海浪冲击 - 不可拼刀)", "parryable": false },
+    { "id": "9", "label": "Lightning Explosion (雷暴 - 不可拼刀)", "parryable": false },
+    { "id": "10", "label": "Lightning Spear Throw (雷矛投掷 - 不可拼刀)", "parryable": false },
+    { "id": "11", "label": "Water Spear Throw (水矛投掷 - 不可拼刀)", "parryable": false },
+    { "id": "27", "label": "Grab Smash (抓取重砸 - 不可拼刀)", "parryable": false }
+  ]
+}

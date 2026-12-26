@@ -1,0 +1,5 @@
+{
+  "hollow_parry.configuration.title": "空洞拼刀 (Hollow Parry) 配置",
+  "hollow_parry.configuration.section.hollow.parry.server.toml": "服务端战斗判定配置",
+  "hollow_parry.configuration.section.hollow.parry.client.toml": "客户端视听顿帧配置"
+}

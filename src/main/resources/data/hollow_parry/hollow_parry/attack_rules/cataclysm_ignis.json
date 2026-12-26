@@ -1,0 +1,178 @@
+{
+  "entity": "cataclysm:ignis",
+  "provider": "cataclysm_animation",
+  "replace": false,
+  "freeze_mob_on_parry": false,
+  "reach_bonus": 2.2,
+  "damage_immune_grace_ticks": 2,
+  "attacks": [
+    {
+      "id": "SWING_ATTACK",
+      "label": "Flame Vertical Slash (竖劈)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 18, "hit_tick": 24, "label": "vertical_slash" }
+      ]
+    },
+    {
+      "id": "SWING_ATTACK_SOUL",
+      "label": "Soul Flame Vertical Slash (魂火竖劈)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 13, "hit_tick": 18, "label": "soul_vertical_slash" }
+      ]
+    },
+    {
+      "id": "SWING_ATTACK_BERSERK",
+      "label": "Berserk Vertical Slash (狂暴竖劈)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 12, "hit_tick": 17, "label": "berserk_vertical_slash" }
+      ]
+    },
+    {
+      "id": "HORIZONTAL_SWING_ATTACK",
+      "label": "Horizontal Great Slash (大横斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 25, "hit_tick": 31, "label": "horizontal_slash" }
+      ]
+    },
+    {
+      "id": "HORIZONTAL_SWING_ATTACK_SOUL",
+      "label": "Soul Horizontal Great Slash (魂火大横斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 21, "hit_tick": 27, "label": "soul_horizontal_slash" }
+      ]
+    },
+    {
+      "id": "HORIZONTAL_SMALL_SWING_ATTACK",
+      "label": "Quick Horizontal Slash 1 (小横斩 1)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 14, "hit_tick": 19, "label": "small_slash_1" }
+      ]
+    },
+    {
+      "id": "HORIZONTAL_SMALL_SWING_ALT_ATTACK2",
+      "label": "Quick Horizontal Slash 2 (小横斩 2)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 8, "hit_tick": 13, "label": "small_slash_2" }
+      ]
+    },
+    {
+      "id": "SPIN_ATTACK",
+      "label": "Whirlwind Blade Spin (旋风斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 9, "hit_tick": 14, "label": "spin_slash" }
+      ]
+    },
+    {
+      "id": "SWING_UPPERSLASH",
+      "label": "Blade Uppercut Slash (上挑刀斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 18, "hit_tick": 24, "label": "upper_slash" }
+      ]
+    },
+    {
+      "id": "POKE_ATTACK",
+      "label": "Incinerator Thrust 1 (焚灭者突刺 1)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 33, "hit_tick": 39, "label": "poke_1" }
+      ]
+    },
+    {
+      "id": "POKE_ATTACK2",
+      "label": "Incinerator Thrust 2 (焚灭者突刺 2)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 28, "hit_tick": 34, "label": "poke_2" }
+      ]
+    },
+    {
+      "id": "POKE_ATTACK3",
+      "label": "Incinerator Thrust 3 (焚灭者突刺 3)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 23, "hit_tick": 29, "label": "poke_3" }
+      ]
+    },
+    {
+      "id": "STRIKE",
+      "label": "Counter Strike Slash (格挡反击斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 25, "hit_tick": 31, "label": "counter_strike" }
+      ]
+    },
+    {
+      "id": "SHIELD_BREAK_STRIKE",
+      "label": "Shield-Broken Counter Slash (破盾反击斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 38, "hit_tick": 44, "label": "shield_break_strike" }
+      ]
+    },
+    {
+      "id": "COMBO1",
+      "label": "Sword Dance 4-Hit Combo (剑舞四连斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 14, "hit_tick": 19, "label": "combo1_slash_1" },
+        { "start_tick": 33, "hit_tick": 38, "label": "combo1_slash_2" },
+        { "start_tick": 56, "hit_tick": 61, "label": "combo1_slash_3" },
+        { "start_tick": 71, "hit_tick": 76, "label": "combo1_slash_4" }
+      ]
+    },
+    {
+      "id": "COMBO2",
+      "label": "Body Check + 3-Hit Sword Dance (第32帧体撞不可拼，后三刀可拼)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 54, "hit_tick": 59, "label": "combo2_slash_1" },
+        { "start_tick": 69, "hit_tick": 74, "label": "combo2_slash_2" },
+        { "start_tick": 102, "hit_tick": 108, "label": "combo2_slash_3" }
+      ]
+    },
+    {
+      "id": "REINFORCED_SMASH_IN_AIR",
+      "label": "Aerial Reinforced Double Slash (空中强化双刀斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 18, "hit_tick": 23, "label": "air_slash_1" },
+        { "start_tick": 48, "hit_tick": 53, "label": "air_slash_2" }
+      ]
+    },
+    {
+      "id": "REINFORCED_SMASH_IN_AIR_SOUL",
+      "label": "Soul Aerial Reinforced Double Slash (魂火空中强化双刀斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 18, "hit_tick": 23, "label": "soul_air_slash_1" },
+        { "start_tick": 48, "hit_tick": 53, "label": "soul_air_slash_2" }
+      ]
+    },
+    { "id": "SHIELD_SMASH_ATTACK", "label": "Shield Smash (盾击 - 不可拼刀)", "parryable": false },
+    { "id": "BODY_CHECK_ATTACK1", "label": "Shield Body Check 1 (举盾冲撞 - 不可拼刀)", "parryable": false },
+    { "id": "BODY_CHECK_ATTACK2", "label": "Shield Body Check 2 (举盾冲撞 - 不可拼刀)", "parryable": false },
+    { "id": "BODY_CHECK_ATTACK3", "label": "Shield Body Check 3 (举盾冲撞 - 不可拼刀)", "parryable": false },
+    { "id": "BODY_CHECK_ATTACK4", "label": "Shield Body Check 4 (举盾冲撞 - 不可拼刀)", "parryable": false },
+    { "id": "BODY_CHECK_ATTACK_SOUL1", "label": "Soul Body Check 1 (魂火盾撞 - 不可拼刀)", "parryable": false },
+    { "id": "BODY_CHECK_ATTACK_SOUL2", "label": "Soul Body Check 2 (魂火盾撞 - 不可拼刀)", "parryable": false },
+    { "id": "BODY_CHECK_ATTACK_SOUL3", "label": "Soul Body Check 3 (魂火盾撞 - 不可拼刀)", "parryable": false },
+    { "id": "BODY_CHECK_ATTACK_SOUL4", "label": "Soul Body Check 4 (魂火盾撞 - 不可拼刀)", "parryable": false },
+    { "id": "SWING_UPPERCUT", "label": "Body Check Uppercut (冲撞上挑 - 不可拼刀)", "parryable": false },
+    { "id": "SMASH", "label": "Ground Smash (落地重砸 - 不可拼刀)", "parryable": false },
+    { "id": "REINFORCED_SMASH", "label": "Reinforced Ground Smash (强化砸地 - 不可拼刀)", "parryable": false },
+    { "id": "REINFORCED_SMASH_SOUL", "label": "Soul Reinforced Ground Smash (魂火强化砸地 - 不可拼刀)", "parryable": false },
+    { "id": "EARTH_SHUDDERS_ATTACK", "label": "Earth Shudders (大地撼动 - 不可拼刀)", "parryable": false },
+    { "id": "MAGIC_ATTACK", "label": "Fireball Barrage (火球法术 - 不可拼刀)", "parryable": false },
+    { "id": "ULTIMATE_ATTACK", "label": "Ultimate Flame Cataclysm (终极大招 - 不可拼刀)", "parryable": false },
+    { "id": "POKED_ATTACK", "label": "Impale Grab (刺穿抓取状态 - 不可拼刀)", "parryable": false }
+  ]
+}

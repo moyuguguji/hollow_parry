@@ -1,0 +1,56 @@
+{
+  "entities": [
+    "mowziesmobs:elokosa_howler",
+    "mowziesmobs:elokosa_follower_howler"
+  ],
+  "provider": "mowzies_ability",
+  "replace": false,
+  "freeze_mob_on_parry": false,
+  "reach_bonus": 1.2,
+  "damage_immune_grace_ticks": 2,
+  "attacks": [
+    {
+      "id": "elokosa_attack",
+      "label": "Elokosa Claw Slash (利爪单斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 11, "hit_tick": 16, "label": "claw_single" }
+      ]
+    },
+    {
+      "id": "elokosa_attack_combo",
+      "label": "Elokosa 2-Hit Claw Combo (利爪二连斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 7, "hit_tick": 12, "label": "combo_1" },
+        { "start_tick": 18, "hit_tick": 23, "label": "combo_2" }
+      ]
+    },
+    {
+      "id": "elokosa_attack_combo_roar",
+      "label": "Elokosa Combo Into Roar (二连斩接咆哮)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 7, "hit_tick": 12, "label": "combo_roar_1" },
+        { "start_tick": 18, "hit_tick": 23, "label": "combo_roar_2" }
+      ]
+    },
+    {
+      "id": "elokosa_scythe_attack",
+      "label": "Elokosa Tail Scythe Slash (尾镰横斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 6, "hit_tick": 11, "label": "tail_scythe" }
+      ]
+    },
+    {
+      "id": "elokosa_leap_attack",
+      "label": "Elokosa Leap End Slash (飞扑收尾斩)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 1, "hit_tick": 4, "label": "leap_slash" }
+      ]
+    },
+    { "id": "elokosa_scream", "label": "Howler Scream (尖啸 - 不可拼刀)", "parryable": false }
+  ]
+}

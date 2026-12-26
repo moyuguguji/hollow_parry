@@ -1,0 +1,26 @@
+{
+  "entities": [
+    "mowziesmobs:umvuthana",
+    "mowziesmobs:umvuthana_raptor",
+    "mowziesmobs:umvuthana_crane",
+    "mowziesmobs:umvuthana_follower_raptor",
+    "mowziesmobs:umvuthana_follower_player",
+    "mowziesmobs:umvuthana_crane_player"
+  ],
+  "provider": "mowzies_ability",
+  "replace": false,
+  "freeze_mob_on_parry": true,
+  "reach_bonus": 0.8,
+  "damage_immune_grace_ticks": 2,
+  "attacks": [
+    {
+      "id": "umvuthana_attack",
+      "label": "Umvuthana Melee Slash (乌姆武塔纳近战劈砍)",
+      "parryable": true,
+      "windows": [
+        { "start_tick": 8, "hit_tick": 13, "label": "melee_slash" }
+      ]
+    },
+    { "id": "umvuthana_roar", "label": "Roar (咆哮 - 不可拼刀)", "parryable": false }
+  ]
+}
