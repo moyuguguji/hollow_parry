@@ -120,8 +120,8 @@ public final class HollowParryConfig {
                     .comment("Allow parrying a mob's attack even if its target is another entity (such as a teammate or villager).")
                     .define("allowParryingAttacksOnOthers", true);
             minAttackStrength = builder
-                    .comment("Minimum vanilla attack charge scale (0.0 - 1.0) required to trigger a parry.")
-                    .defineInRange("minAttackStrength", 0.25, 0.0, 1.0);
+                    .comment("Minimum vanilla attack charge scale (0.0 - 1.0) required to trigger a parry. Default 1.0 prevents parrying while a weapon is still on cooldown.")
+                    .defineInRange("minAttackStrength", 1.0, 0.0, 1.0);
             clashReachBonus = builder
                     .comment("Extra reach (blocks) added to entity_interaction_range for safe-distance air-swing blade clashes.")
                     .defineInRange("clashReachBonus", 0.65, 0.0, 4.0);
@@ -132,8 +132,8 @@ public final class HollowParryConfig {
                     .comment("Minimum dot product between player look vector and direction to mob's clash box (-1.0 to 1.0). Default 0.35 (~70 deg half-cone).")
                     .defineInRange("clashArcMinDot", 0.35, -1.0, 0.99);
             showParryTelegraph = builder
-                    .comment("Broadcast a brief white glint telegraph when a mob's StrikeAfterSwing swing enters the active parry window.")
-                    .define("showParryTelegraph", true);
+                    .comment("Broadcast a brief white glint telegraph when a mob's attack enters the active parry window. Default false.")
+                    .define("showParryTelegraph", false);
             builder.pop();
 
             builder.push("kinematics");
@@ -184,8 +184,8 @@ public final class HollowParryConfig {
                     .comment("Render 3D Hollow Knight white cross-slash and ring effects at the clash midpoint.")
                     .define("enableSlashVfx", true);
             enableTelegraphVfx = builder
-                    .comment("Render a brief white glint star when a mob's swing enters its parryable window.")
-                    .define("enableTelegraphVfx", true);
+                    .comment("Render a brief white glint star and END_ROD particles when a mob's swing enters its parryable window. Default false.")
+                    .define("enableTelegraphVfx", false);
             enableClashParticles = builder
                     .comment("Spawn metallic spark burst particles at the blade clash point.")
                     .define("enableClashParticles", true);

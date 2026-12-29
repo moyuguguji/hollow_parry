@@ -1,6 +1,10 @@
 package com.hollowparry.combat;
 
 import com.hollowparry.HollowParryMod;
+import com.hollowparry.api.ParrySource;
+import com.hollowparry.api.event.ParryAttemptEvent;
+import com.hollowparry.api.event.ParrySuccessEvent;
+import com.hollowparry.api.event.ParryTelegraphEvent;
 import com.hollowparry.bridge.StrikeAfterSwingBridge;
 import com.hollowparry.config.HollowParryConfig;
 import com.hollowparry.mixin.LivingEntityAccessor;
@@ -26,11 +30,14 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -57,32 +64,52 @@ public final class ParryManager {
 
     private static final Map<UUID, PlayerParryState> PLAYER_STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, FrozenMobState> FROZEN_MOBS = new ConcurrentHashMap<>();
+    private static final Set<UUID> IN_FLIGHT_PARRY_MOBS = ConcurrentHashMap.newKeySet();
 
     private ParryManager() {
+    }
+
+    public enum DirectParryResult {
+        NOT_PARRIED,
+        PARRIED_DEAL_DAMAGE,
+        PARRIED_CANCEL_DAMAGE
+    }
+
+    public record DirectParryOutcome(DirectParryResult result, @Nullable ParrySuccessEvent successEvent) {
+        public static final DirectParryOutcome NONE = new DirectParryOutcome(DirectParryResult.NOT_PARRIED, null);
     }
 
     /**
      * Called when a player directly melee-attacks a mob ({@code AttackEntityEvent}).
      *
-     * @return true if a parry occurred.
+     * @return the parry outcome including the deferred {@link ParrySuccessEvent} to post after
+     *         {@code AttackEntityEvent} cancellation and attack-strength reset.
      */
-    public static boolean tryParryDirectAttack(ServerPlayer player, Mob mob) {
+    public static DirectParryOutcome tryParryDirectAttackOutcome(ServerPlayer player, Mob mob) {
         if (!HollowParryConfig.SERVER.enabled.get()) {
-            return false;
+            return DirectParryOutcome.NONE;
         }
-        if (player == null || mob == null || !player.isAlive() || !mob.isAlive() || player.isSpectator()) {
-            return false;
+        if (player == null || mob == null || !player.isAlive() || player.isRemoved() || !mob.isAlive() || mob.isRemoved() || player.isSpectator()) {
+            return DirectParryOutcome.NONE;
         }
-        if (!isValidParryWeapon(player.getMainHandItem())) {
-            return false;
+        ItemStack mainHand = player.getMainHandItem();
+        if (!isValidParryWeapon(mainHand)) {
+            return DirectParryOutcome.NONE;
+        }
+        if (!mainHand.isEmpty() && player.getCooldowns().isOnCooldown(mainHand.getItem())) {
+            return DirectParryOutcome.NONE;
         }
         if (!isMobParryable(mob)) {
-            return false;
+            return DirectParryOutcome.NONE;
         }
 
-        float attackStrength = player.getAttackStrengthScale(0.5F);
-        if (attackStrength < HollowParryConfig.SERVER.minAttackStrength.get()) {
-            return false;
+        float attackStrength = player.getAttackStrengthScale(0.0F);
+        if (!ParryWindowMath.meetsAttackStrengthRequirement(
+                attackStrength,
+                attackStrength,
+                HollowParryConfig.SERVER.minAttackStrength.get()
+        )) {
+            return DirectParryOutcome.NONE;
         }
 
         long swingTick = StrikeAfterSwingBridge.currentTick();
@@ -91,32 +118,84 @@ public final class ParryManager {
             if (HollowParryConfig.SERVER.allowParryingAttacksOnOthers.get()
                     || swing.targetId == null
                     || swing.targetId.equals(player.getUUID())) {
-                executeSwingParry(player, mob, swing, true);
-                return true;
+                return commitParry(
+                        player,
+                        mob,
+                        ParrySource.STRIKE_AFTER_SWING,
+                        true,
+                        null,
+                        null,
+                        true,
+                        () -> {
+                            swing.parried = true;
+                            StrikeAfterSwingBridge.cancelPendingAttack(mob);
+                            SwingTracker.remove(mob.getUUID());
+                        }
+                );
             }
         }
 
         AnimatedAttackTracker.AnimatedParryMatch animatedMatch = AnimatedAttackTracker.findParryableWindow(mob, player);
         if (animatedMatch != null) {
-            executeAnimatedParry(player, animatedMatch, true);
-            return true;
+            long gameTime = player.level().getGameTime();
+            return commitParry(
+                    player,
+                    animatedMatch.mob(),
+                    ParrySource.ANIMATED_RULE,
+                    true,
+                    animatedMatch.moveRule().id(),
+                    animatedMatch.window().label(),
+                    animatedMatch.freezeMob(),
+                    () -> AnimatedAttackTracker.markWindowParried(animatedMatch, player, gameTime)
+            );
         }
 
-        return false;
+        return DirectParryOutcome.NONE;
+    }
+
+    /**
+     * Convenience entry point that posts {@link ParrySuccessEvent} immediately when committed.
+     */
+    public static DirectParryResult tryParryDirectAttack(ServerPlayer player, Mob mob) {
+        DirectParryOutcome outcome = tryParryDirectAttackOutcome(player, mob);
+        if (outcome.successEvent() != null) {
+            NeoForge.EVENT_BUS.post(outcome.successEvent());
+        }
+        return outcome.result();
+    }
+
+    /**
+     * Called when the player performs a left-click swing at empty air.
+     */
+    public static boolean tryParryAirSwing(ServerPlayer player) {
+        return tryParryAirSwing(player, player == null ? 0.0F : player.getAttackStrengthScale(0.0F));
     }
 
     /**
      * Called when the player performs a left-click swing at empty air (sent via C2S packet).
      * Replicates Hollow Knight's safe-distance blade-on-blade clash without touching the enemy's body hitbox.
      */
-    public static boolean tryParryAirSwing(ServerPlayer player) {
+    public static boolean tryParryAirSwing(ServerPlayer player, float clientAttackStrength) {
         if (!HollowParryConfig.SERVER.enabled.get() || !HollowParryConfig.SERVER.enableAirSwingClash.get()) {
             return false;
         }
-        if (player == null || !player.isAlive() || player.isSpectator()) {
+        if (player == null || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
             return false;
         }
-        if (!isValidParryWeapon(player.getMainHandItem())) {
+        ItemStack mainHand = player.getMainHandItem();
+        if (!isValidParryWeapon(mainHand)) {
+            return false;
+        }
+        if (!mainHand.isEmpty() && player.getCooldowns().isOnCooldown(mainHand.getItem())) {
+            return false;
+        }
+
+        float serverAttackStrength = player.getAttackStrengthScale(0.0F);
+        if (!ParryWindowMath.meetsAttackStrengthRequirement(
+                serverAttackStrength,
+                clientAttackStrength,
+                HollowParryConfig.SERVER.minAttackStrength.get()
+        )) {
             return false;
         }
 
@@ -127,11 +206,6 @@ public final class ParryManager {
         }
         state.lastAirClashAttemptGameTime = gameTime;
 
-        float attackStrength = player.getAttackStrengthScale(0.5F);
-        if (attackStrength < HollowParryConfig.SERVER.minAttackStrength.get()) {
-            return false;
-        }
-
         long swingTick = StrikeAfterSwingBridge.currentTick();
         List<SwingTracker.SwingMatch> swingMatches = SwingTracker.findSwingsInArc(player, swingTick);
         List<AnimatedAttackTracker.AnimatedParryMatch> animatedMatches = AnimatedAttackTracker.findParryableWindowsInArc(player);
@@ -139,128 +213,274 @@ public final class ParryManager {
             return false;
         }
 
-        // Consume the air swing's vanilla attack strength ticker cleanly so players can't zero-cooldown spam,
-        // while hitstop cooldown progression still lets them chain-parry consecutive strikes.
-        player.resetAttackStrengthTicker();
-
         boolean multi = HollowParryConfig.SERVER.allowMultiMobParry.get();
-        int parriedCount = 0;
+        List<ParrySuccessEvent> committedSuccessEvents = new ArrayList<>();
 
         for (SwingTracker.SwingMatch match : swingMatches) {
-            executeSwingParry(player, match.mob(), match.swing(), false);
-            parriedCount++;
-            if (!multi) {
-                return true;
+            Mob mob = match.mob();
+            if (!isPairStillValid(player, mob)) {
+                continue;
+            }
+            SwingTracker.ActiveMobSwing swing = match.swing();
+            DirectParryOutcome outcome = commitParry(
+                    player,
+                    mob,
+                    ParrySource.STRIKE_AFTER_SWING,
+                    false,
+                    null,
+                    null,
+                    true,
+                    () -> {
+                        swing.parried = true;
+                        StrikeAfterSwingBridge.cancelPendingAttack(mob);
+                        SwingTracker.remove(mob.getUUID());
+                    }
+            );
+            if (outcome.result() != DirectParryResult.NOT_PARRIED) {
+                if (outcome.successEvent() != null) {
+                    committedSuccessEvents.add(outcome.successEvent());
+                }
+                if (!multi) {
+                    break;
+                }
             }
         }
 
-        for (AnimatedAttackTracker.AnimatedParryMatch match : animatedMatches) {
-            executeAnimatedParry(player, match, false);
-            parriedCount++;
-            if (!multi) {
-                return true;
+        if (multi || committedSuccessEvents.isEmpty()) {
+            for (AnimatedAttackTracker.AnimatedParryMatch match : animatedMatches) {
+                Mob mob = match.mob();
+                if (!isPairStillValid(player, mob)) {
+                    continue;
+                }
+                long currentGameTime = player.level().getGameTime();
+                DirectParryOutcome outcome = commitParry(
+                        player,
+                        mob,
+                        ParrySource.ANIMATED_RULE,
+                        false,
+                        match.moveRule().id(),
+                        match.window().label(),
+                        match.freezeMob(),
+                        () -> AnimatedAttackTracker.markWindowParried(match, player, currentGameTime)
+                );
+                if (outcome.result() != DirectParryResult.NOT_PARRIED) {
+                    if (outcome.successEvent() != null) {
+                        committedSuccessEvents.add(outcome.successEvent());
+                    }
+                    if (!multi) {
+                        break;
+                    }
+                }
             }
         }
-        return parriedCount > 0;
+
+        // Only consume vanilla attack strength ticker if at least one parry actually committed,
+        // and reset it BEFORE firing ParrySuccessEvent so listeners see post-swing cooldown state
+        // and any listener cooldown refills/modifications are preserved.
+        if (!committedSuccessEvents.isEmpty()) {
+            player.resetAttackStrengthTicker();
+            for (ParrySuccessEvent successEvent : committedSuccessEvents) {
+                NeoForge.EVENT_BUS.post(successEvent);
+            }
+            return true;
+        }
+        return false;
     }
 
-    private static void executeSwingParry(
+    private static boolean isPairStillValid(ServerPlayer player, Mob mob) {
+        return player.isAlive()
+                && !player.isRemoved()
+                && mob.isAlive()
+                && !mob.isRemoved()
+                && player.level() == mob.level();
+    }
+
+    private static DirectParryOutcome commitParry(
             ServerPlayer player,
             Mob mob,
-            SwingTracker.ActiveMobSwing swing,
-            boolean directHit
-    ) {
-        swing.parried = true;
-        StrikeAfterSwingBridge.cancelPendingAttack(mob);
-        SwingTracker.remove(mob.getUUID());
-        finalizeParryEffects(player, mob, directHit, true);
-    }
-
-    private static void executeAnimatedParry(
-            ServerPlayer player,
-            AnimatedAttackTracker.AnimatedParryMatch match,
-            boolean directHit
-    ) {
-        long gameTime = player.level().getGameTime();
-        AnimatedAttackTracker.markWindowParried(match, player, gameTime);
-        finalizeParryEffects(player, match.mob(), directHit, match.freezeMob());
-    }
-
-    private static void finalizeParryEffects(
-            ServerPlayer player,
-            Mob mob,
+            ParrySource source,
             boolean directHit,
-            boolean freezeMob
+            @Nullable String attackId,
+            @Nullable String windowLabel,
+            boolean defaultFreezeMob,
+            Runnable onCommit
     ) {
-        long gameTime = player.level().getGameTime();
-
-        int hitstopTicks = HollowParryConfig.SERVER.hitstopTicks.get();
-        int postFreezeInvulnTicks = HollowParryConfig.SERVER.postFreezeInvulnTicks.get();
-        int totalInvulnTicks = Math.max(0, hitstopTicks + postFreezeInvulnTicks);
-
-        PlayerParryState state = PLAYER_STATES.computeIfAbsent(player.getUUID(), id -> new PlayerParryState());
-        long streakWindow = HollowParryConfig.SERVER.parryStreakWindowTicks.get();
-        if (gameTime - state.lastParryGameTime <= streakWindow) {
-            state.parryStreak++;
-        } else {
-            state.parryStreak = 1;
-        }
-        state.lastParryGameTime = gameTime;
-        state.invulnUntilGameTime = Math.max(state.invulnUntilGameTime, gameTime + totalInvulnTicks);
-
-        // Hollow Knight detail: the player's slash cooldown timer keeps advancing during the parry freeze
-        // so consecutive rapid slashes can cleanly parry multi-hit combos.
-        if (HollowParryConfig.SERVER.advanceAttackCooldownDuringHitstop.get() && hitstopTicks > 0) {
-            state.pendingCooldownRefundTicks += hitstopTicks;
+        UUID mobId = mob.getUUID();
+        if (!IN_FLIGHT_PARRY_MOBS.add(mobId)) {
+            return DirectParryOutcome.NONE;
         }
 
-        // Freeze the parried mob in place for hitstopTicks when enabled for this mob/rule.
-        if (freezeMob && hitstopTicks > 0) {
-            boolean directDamageProceeds = directHit && HollowParryConfig.SERVER.dealDamageOnDirectParry.get();
-            long freezeStart = directDamageProceeds ? gameTime + 1L : gameTime;
-            FROZEN_MOBS.put(mob.getUUID(), new FrozenMobState(freezeStart, freezeStart + hitstopTicks));
+        try {
+            if (!isPairStillValid(player, mob)) {
+                return DirectParryOutcome.NONE;
+            }
+
+            long gameTime = player.level().getGameTime();
+            PlayerParryState state = PLAYER_STATES.computeIfAbsent(player.getUUID(), id -> new PlayerParryState());
+            long streakWindow = HollowParryConfig.SERVER.parryStreakWindowTicks.get();
+            int upcomingStreak = (gameTime - state.lastParryGameTime <= streakWindow)
+                    ? state.parryStreak + 1
+                    : 1;
+
+            Vec3 mobCenter = mob.getBoundingBox().getCenter();
+            boolean defaultPogo = HollowParryConfig.SERVER.enableDownSlashPogo.get()
+                    && ParryWindowMath.shouldTriggerPogo(
+                    player.onGround(),
+                    player.getXRot(),
+                    player.getY(),
+                    mobCenter.y,
+                    HollowParryConfig.SERVER.pogoMinPitchDegrees.get().floatValue()
+            );
+            Vec3 defaultClashPoint = ParryWindowMath.computeClashPoint(player.getEyePosition(), player.getLookAngle(), mobCenter);
+            boolean defaultDealDamage = directHit && HollowParryConfig.SERVER.dealDamageOnDirectParry.get();
+
+            ParryAttemptEvent attemptEvent = new ParryAttemptEvent(
+                    player,
+                    mob,
+                    source,
+                    directHit,
+                    attackId,
+                    windowLabel,
+                    upcomingStreak,
+                    defaultPogo,
+                    defaultDealDamage,
+                    defaultFreezeMob,
+                    HollowParryConfig.SERVER.hitstopTicks.get(),
+                    HollowParryConfig.SERVER.postFreezeInvulnTicks.get(),
+                    HollowParryConfig.SERVER.clientHitstopDurationMs.get(),
+                    HollowParryConfig.SERVER.horizontalRecoil.get(),
+                    HollowParryConfig.SERVER.pogoBounceVelocity.get(),
+                    HollowParryConfig.SERVER.mobParryKnockback.get(),
+                    defaultClashPoint
+            );
+
+            NeoForge.EVENT_BUS.post(attemptEvent);
+            if (attemptEvent.isCanceled() || !isPairStillValid(player, mob)) {
+                return DirectParryOutcome.NONE;
+            }
+
+            // Re-read gameTime in case a listener mutated state synchronously.
+            gameTime = player.level().getGameTime();
+
+            // Commit cancellation / parried-window tracking only after ParryAttemptEvent succeeds.
+            onCommit.run();
+
+            int hitstopTicks = attemptEvent.getHitstopTicks();
+            int postFreezeInvulnTicks = attemptEvent.getPostFreezeInvulnTicks();
+            int totalInvulnTicks = saturatingAddNonNegative(hitstopTicks, postFreezeInvulnTicks);
+
+            state.parryStreak = upcomingStreak;
+            state.lastParryGameTime = gameTime;
+            long newInvulnEnd = saturatingAddLong(gameTime, totalInvulnTicks);
+            state.invulnUntilGameTime = Math.max(state.invulnUntilGameTime, newInvulnEnd);
+
+            // Hollow Knight detail: the player's slash cooldown timer keeps advancing during the parry freeze
+            // so consecutive rapid slashes can cleanly parry multi-hit combos.
+            if (HollowParryConfig.SERVER.advanceAttackCooldownDuringHitstop.get() && hitstopTicks > 0) {
+                state.pendingCooldownRefundTicks = saturatingAddNonNegative(state.pendingCooldownRefundTicks, hitstopTicks);
+            }
+
+            boolean directDamageProceeds = directHit && attemptEvent.isDealDamageOnDirectHit();
+            boolean freezeMob = attemptEvent.isFreezeMob() && hitstopTicks > 0;
+
+            // Freeze the parried mob in place for hitstopTicks when enabled, preserving any longer existing freeze.
+            if (freezeMob) {
+                long freezeStart = directDamageProceeds ? gameTime + 1L : gameTime;
+                long freezeEnd = saturatingAddLong(freezeStart, hitstopTicks);
+                long currentGameTime = gameTime;
+                FROZEN_MOBS.compute(mobId, (id, existing) -> {
+                    if (existing == null || currentGameTime >= existing.freezeEndTick) {
+                        return new FrozenMobState(freezeStart, freezeEnd);
+                    }
+                    return new FrozenMobState(
+                            Math.min(existing.freezeStartTick, freezeStart),
+                            Math.max(existing.freezeEndTick, freezeEnd)
+                    );
+                });
+            }
+
+            boolean isPogo = attemptEvent.isPogo();
+            applyParryKinematics(
+                    player,
+                    mob,
+                    isPogo,
+                    directDamageProceeds,
+                    attemptEvent.getHorizontalRecoil(),
+                    attemptEvent.getPogoBounceVelocity(),
+                    attemptEvent.getMobKnockback()
+            );
+
+            Vec3 clashPoint = attemptEvent.getClashPoint();
+            int hitstopMs = attemptEvent.getClientHitstopDurationMs();
+            HollowParryNetworking.sendParryFeedback(
+                    player,
+                    mob,
+                    clashPoint,
+                    hitstopMs,
+                    state.parryStreak,
+                    isPogo,
+                    directHit
+            );
+
+            ParrySuccessEvent successEvent = new ParrySuccessEvent(
+                    player,
+                    mob,
+                    source,
+                    directHit,
+                    attackId,
+                    windowLabel,
+                    state.parryStreak,
+                    isPogo,
+                    directDamageProceeds,
+                    freezeMob,
+                    hitstopTicks,
+                    totalInvulnTicks,
+                    clashPoint
+            );
+
+            DirectParryResult result = directDamageProceeds
+                    ? DirectParryResult.PARRIED_DEAL_DAMAGE
+                    : DirectParryResult.PARRIED_CANCEL_DAMAGE;
+            return new DirectParryOutcome(result, successEvent);
+        } finally {
+            IN_FLIGHT_PARRY_MOBS.remove(mobId);
         }
-
-        // Recoil or airborne down-slash pogo bounce
-        Vec3 mobCenter = mob.getBoundingBox().getCenter();
-        boolean isPogo = HollowParryConfig.SERVER.enableDownSlashPogo.get()
-                && ParryWindowMath.shouldTriggerPogo(
-                player.onGround(),
-                player.getXRot(),
-                player.getY(),
-                mobCenter.y,
-                HollowParryConfig.SERVER.pogoMinPitchDegrees.get().floatValue()
-        );
-
-        applyParryKinematics(player, mob, isPogo, directHit);
-
-        Vec3 clashPoint = ParryWindowMath.computeClashPoint(player.getEyePosition(), player.getLookAngle(), mobCenter);
-        int hitstopMs = HollowParryConfig.SERVER.clientHitstopDurationMs.get();
-        HollowParryNetworking.sendParryFeedback(
-                player,
-                mob,
-                clashPoint,
-                hitstopMs,
-                state.parryStreak,
-                isPogo,
-                directHit
-        );
     }
 
-    private static void applyParryKinematics(ServerPlayer player, Mob mob, boolean isPogo, boolean directHit) {
+    private static int saturatingAddNonNegative(int a, int b) {
+        long sum = (long) Math.max(0, a) + (long) Math.max(0, b);
+        return sum > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) sum;
+    }
+
+    private static long saturatingAddLong(long base, long delta) {
+        if (delta > 0L && base > Long.MAX_VALUE - delta) {
+            return Long.MAX_VALUE;
+        }
+        return base + delta;
+    }
+
+    private static void applyParryKinematics(
+            ServerPlayer player,
+            Mob mob,
+            boolean isPogo,
+            boolean directDamageProceeds,
+            double horizontalRecoil,
+            double pogoBounceVelocity,
+            double mobKnockback
+    ) {
         if (isPogo) {
-            double bounceY = HollowParryConfig.SERVER.pogoBounceVelocity.get();
-            Vec3 current = player.getDeltaMovement();
-            player.setDeltaMovement(current.x, Math.max(current.y, bounceY), current.z);
-            player.fallDistance = 0.0F;
-            player.hurtMarked = true;
+            if (pogoBounceVelocity > 0.0) {
+                Vec3 current = player.getDeltaMovement();
+                player.setDeltaMovement(current.x, Math.max(current.y, pogoBounceVelocity), current.z);
+                player.fallDistance = 0.0F;
+                player.hurtMarked = true;
+            }
         } else {
-            double recoil = HollowParryConfig.SERVER.horizontalRecoil.get();
-            if (recoil > 0.0) {
+            if (horizontalRecoil > 0.0) {
                 Vec3 away = player.position().subtract(mob.position());
                 Vec3 horiz = new Vec3(away.x, 0.0, away.z);
                 if (horiz.lengthSqr() > 1.0E-4) {
-                    Vec3 push = horiz.normalize().scale(recoil);
+                    Vec3 push = horiz.normalize().scale(horizontalRecoil);
                     Vec3 current = player.getDeltaMovement();
                     player.setDeltaMovement(current.x + push.x, Math.max(current.y, 0.06), current.z + push.z);
                     player.hurtMarked = true;
@@ -269,18 +489,55 @@ public final class ParryManager {
         }
 
         // For pure blade-clash (no vanilla knockback applied), apply a subtle stagger/push to the mob.
-        if (!directHit || !HollowParryConfig.SERVER.dealDamageOnDirectParry.get()) {
-            double mobKnockback = HollowParryConfig.SERVER.mobParryKnockback.get();
-            if (mobKnockback > 0.0) {
-                Vec3 awayMob = mob.position().subtract(player.position());
-                Vec3 horiz = new Vec3(awayMob.x, 0.0, awayMob.z);
-                if (horiz.lengthSqr() > 1.0E-4) {
-                    Vec3 push = horiz.normalize().scale(mobKnockback);
-                    mob.push(push.x, 0.08, push.z);
-                    mob.hurtMarked = true;
-                }
+        if (!directDamageProceeds && mobKnockback > 0.0) {
+            Vec3 awayMob = mob.position().subtract(player.position());
+            Vec3 horiz = new Vec3(awayMob.x, 0.0, awayMob.z);
+            if (horiz.lengthSqr() > 1.0E-4) {
+                Vec3 push = horiz.normalize().scale(mobKnockback);
+                mob.push(push.x, 0.08, push.z);
+                mob.hurtMarked = true;
             }
         }
+    }
+
+    public static void dispatchTelegraph(
+            Mob mob,
+            ParrySource source,
+            @Nullable String attackId,
+            @Nullable String windowLabel
+    ) {
+        if (mob == null) {
+            return;
+        }
+        ParryTelegraphEvent event = new ParryTelegraphEvent(mob, source, attackId, windowLabel);
+        NeoForge.EVENT_BUS.post(event);
+        if (!event.isCanceled()) {
+            HollowParryNetworking.sendParryTelegraph(mob);
+        }
+    }
+
+    public static void grantParryInvulnerability(ServerPlayer player, int ticks) {
+        if (player == null || ticks <= 0 || player.hasDisconnected() || !player.isAlive() || player.isRemoved()) {
+            return;
+        }
+        long gameTime = player.level().getGameTime();
+        PlayerParryState state = PLAYER_STATES.computeIfAbsent(player.getUUID(), id -> new PlayerParryState());
+        state.invulnUntilGameTime = Math.max(state.invulnUntilGameTime, saturatingAddLong(gameTime, ticks));
+    }
+
+    public static int getParryStreak(ServerPlayer player) {
+        if (player == null) {
+            return 0;
+        }
+        PlayerParryState state = PLAYER_STATES.get(player.getUUID());
+        if (state == null) {
+            return 0;
+        }
+        long gameTime = player.level().getGameTime();
+        long streakWindow = HollowParryConfig.SERVER_SPEC.isLoaded()
+                ? HollowParryConfig.SERVER.parryStreakWindowTicks.get()
+                : 50L;
+        return (gameTime - state.lastParryGameTime <= streakWindow) ? state.parryStreak : 0;
     }
 
     /**
@@ -357,8 +614,11 @@ public final class ParryManager {
     }
 
     public static boolean isValidParryWeapon(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return HollowParryConfig.SERVER.allowBareHandParry.get();
+        if (stack == null) {
+            return false;
+        }
+        if (stack.isEmpty()) {
+            return HollowParryConfig.SERVER_SPEC.isLoaded() && HollowParryConfig.SERVER.allowBareHandParry.get();
         }
         if (stack.is(PARRY_WEAPONS_TAG)
                 || stack.is(ItemTags.SWORDS)
@@ -388,12 +648,14 @@ public final class ParryManager {
         if (type.is(UNPARRYABLE_MOBS_TAG)) {
             return false;
         }
-        ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-        if (key != null && HollowParryConfig.SERVER.unparryableMobBlacklist.get().contains(key.toString())) {
-            return false;
-        }
-        if (HollowParryConfig.SERVER.onlyWeaponHoldingMobs.get() && mob.getMainHandItem().isEmpty()) {
-            return false;
+        if (HollowParryConfig.SERVER_SPEC.isLoaded()) {
+            ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+            if (key != null && HollowParryConfig.SERVER.unparryableMobBlacklist.get().contains(key.toString())) {
+                return false;
+            }
+            if (HollowParryConfig.SERVER.onlyWeaponHoldingMobs.get() && mob.getMainHandItem().isEmpty()) {
+                return false;
+            }
         }
         return true;
     }
@@ -401,14 +663,15 @@ public final class ParryManager {
     public static void clear() {
         PLAYER_STATES.clear();
         FROZEN_MOBS.clear();
+        IN_FLIGHT_PARRY_MOBS.clear();
     }
 
     private static final class PlayerParryState {
-        long invulnUntilGameTime;
-        long lastParryGameTime = -1000L;
-        long lastAirClashAttemptGameTime = -1000L;
-        int parryStreak;
-        int pendingCooldownRefundTicks;
+        volatile long invulnUntilGameTime;
+        volatile long lastParryGameTime = -1000L;
+        volatile long lastAirClashAttemptGameTime = -1000L;
+        volatile int parryStreak;
+        volatile int pendingCooldownRefundTicks;
     }
 
     private record FrozenMobState(long freezeStartTick, long freezeEndTick) {

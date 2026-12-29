@@ -1,5 +1,6 @@
 package com.hollowparry.combat;
 
+import com.hollowparry.api.ParrySource;
 import com.hollowparry.compat.AnimatedAttackProviders;
 import com.hollowparry.compat.AnimatedAttackProviders.ActiveAttackState;
 import com.hollowparry.config.HollowParryConfig;
@@ -8,7 +9,6 @@ import com.hollowparry.data.AttackParryRule.EntityAttackRuleSet;
 import com.hollowparry.data.AttackParryRule.ParryTickWindow;
 import com.hollowparry.data.AttackRuleManager;
 import com.hollowparry.mixin.MobAccessor;
-import com.hollowparry.network.HollowParryNetworking;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
@@ -82,7 +82,7 @@ public final class AnimatedAttackTracker {
                 && HollowParryConfig.SERVER.showParryTelegraph.get()
                 && ParryManager.isMobParryable(mob)) {
             tracked.lastTelegraphedWindowIndex = activeWindow.windowIndex();
-            HollowParryNetworking.sendParryTelegraph(mob);
+            ParryManager.dispatchTelegraph(mob, ParrySource.ANIMATED_RULE, moveRule.id(), activeWindow.label());
         }
     }
 

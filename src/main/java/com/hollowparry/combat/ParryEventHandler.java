@@ -10,6 +10,7 @@ import net.minecraft.world.entity.Mob;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -36,10 +37,13 @@ public final class ParryEventHandler {
         if (!(event.getTarget() instanceof Mob mob)) {
             return;
         }
-        boolean parried = ParryManager.tryParryDirectAttack(player, mob);
-        if (parried && !HollowParryConfig.SERVER.dealDamageOnDirectParry.get()) {
+        ParryManager.DirectParryOutcome outcome = ParryManager.tryParryDirectAttackOutcome(player, mob);
+        if (outcome.result() == ParryManager.DirectParryResult.PARRIED_CANCEL_DAMAGE) {
             event.setCanceled(true);
             player.resetAttackStrengthTicker();
+        }
+        if (outcome.successEvent() != null) {
+            NeoForge.EVENT_BUS.post(outcome.successEvent());
         }
     }
 

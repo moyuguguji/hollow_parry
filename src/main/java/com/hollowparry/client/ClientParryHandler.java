@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -34,10 +35,21 @@ public final class ClientParryHandler {
         if (!player.level().isClientSide() || player.isSpectator()) {
             return;
         }
-        if (!ParryManager.isValidParryWeapon(player.getMainHandItem())) {
+        ItemStack mainHand = player.getMainHandItem();
+        if (!ParryManager.isValidParryWeapon(mainHand)) {
             return;
         }
-        PacketDistributor.sendToServer(new SwingClashPayload());
+        if (!mainHand.isEmpty() && player.getCooldowns().isOnCooldown(mainHand.getItem())) {
+            return;
+        }
+        float clientStrength = player.getAttackStrengthScale(0.0F);
+        double minStrength = HollowParryConfig.SERVER_SPEC.isLoaded()
+                ? HollowParryConfig.SERVER.minAttackStrength.get()
+                : 1.0;
+        if (!ParryWindowMath.meetsAttackStrengthRequirement(clientStrength, clientStrength, minStrength)) {
+            return;
+        }
+        PacketDistributor.sendToServer(new SwingClashPayload(clientStrength));
     }
 
     @SubscribeEvent

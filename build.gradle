@@ -65,11 +65,13 @@ configurations {
 
 dependencies {
     compileOnly files("libs/StrikeAfterSwing-neoforge-1.21.1-1.0.5.jar")
+    compileOnly files("libs/kubejs-neoforge-2101.7.2-build.381.jar", "libs/rhino-2101.2.7-build.85.jar")
     localRuntime files("libs/StrikeAfterSwing-neoforge-1.21.1-1.0.5.jar")
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation files("libs/StrikeAfterSwing-neoforge-1.21.1-1.0.5.jar")
+    testImplementation files("libs/kubejs-neoforge-2101.7.2-build.381.jar", "libs/rhino-2101.2.7-build.85.jar")
 }
 
 tasks.named('test', Test) {

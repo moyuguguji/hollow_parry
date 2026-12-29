@@ -18,14 +18,14 @@ public final class HollowParryNetworking {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("2");
 
         registrar.playToServer(
                 SwingClashPayload.TYPE,
                 SwingClashPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer serverPlayer) {
-                        ParryManager.tryParryAirSwing(serverPlayer);
+                        ParryManager.tryParryAirSwing(serverPlayer, payload.clientAttackStrength());
                     }
                 })
         );

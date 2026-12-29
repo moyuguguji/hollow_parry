@@ -12,6 +12,7 @@
 |---|---|---|---|
 | **Strike After Swing** (`strikeafterswing`) | 必需 | `>= 1.0.5` | 提供原版怪物延迟挥砍窗口 |
 | **Hollow Parry** (`hollow_parry`) | 必需 | `1.0.0` | 本模组 |
+| **KubeJS** (`kubejs`) | 可选（脚本测试） | `>= 2101.7` | 测试 `HollowParryEvents` 与 `HollowParry` 绑定 |
 | **L_Ender's Cataclysm** (`cataclysm`) | 可选（专项测试） | `1.21.1-3.33` | 测试焰魔/咒翼灵骸/斯库拉等数据驱动招式 |
 | **Mowzie's Mobs** (`mowziesmobs`) | 可选（专项测试） | `1.21.1-1.8.2` | 测试钢铁守护者/霜冻巨兽/伊洛科萨等招式 |
 
@@ -36,11 +37,12 @@
 ```powershell
 .\gradlew.bat test --rerun-tasks --no-daemon
 ```
-预期结果：**12/12 全部通过**，覆盖：
-- `ParryWindowMathTest`（6 项）：6 tick / 快速 / Boss 慢速拼刀窗口、空中下劈 Pogo、连拼升调、3D 扇区判定。
+预期结果：**全部单元测试通过（19 项）**，覆盖：
+- `ParryWindowMathTest`（8 项）：6 tick / 快速 / Boss 慢速拼刀窗口、空中下劈 Pogo、连拼升调、3D 扇区判定、玩家前方刀光坐标、攻击冷却与双端防不同步校验。
 - `StrikeAfterSwingLifecycleTest`（1 项）：与 `StrikeAfterSwing` 延迟攻击周期一致。
 - `StrikeAfterSwingMixinRuntimeTest`（1 项）：真实 NeoForge + Mixin 运行时中注入并验证取消/推迟待结算攻击。
 - `AttackRuleManagerTest`（4 项）：全部 12 份内置 JSON 规则校验、焰魔刀砍 vs 盾击与 `COMBO2` 第 32 帧排除、钢铁守护者斧击 vs 重踏、数据包 `replace` 合并/覆盖语义。
+- `ParryEventAndKubeJSTest`（5 项）：原生事件参数净化与取消、KubeJS 事件组与插件注册、实体 `ResourceKey` 定向/全局监听与取消传播、`HollowParryKubeJSBridge` 桥接、绑定空值与未加载配置安全性、默认配置与 `SwingClashPayload` 编解码。
 
 ---
 
@@ -84,11 +86,13 @@
   - [ ] 玩家不向后水平击退，而是**垂直向上弹起**。
   - [ ] 玩家 `fallDistance` 被重置，落地不吃额外摔落伤害。
 
-### T6. 武器限制与黑名单
+### T6. 武器限制、冷却限制与黑名单
 - [ ] **空手**：默认 `allowBareHandParry = false`，空手挥击不触发拼刀。
+- [ ] **武器冷却中**：默认 `minAttackStrength = 1.0`，武器蓄力未满或处于 `ItemCooldowns` 冷却时（含空挥与直击）不触发拼刀。
 - [ ] **弓箭/远程**：拉弓射箭命中挥刀中的怪物，不触发拼刀。
 - [ ] **苦力怕**：`/summon minecraft:creeper ~ ~ ~3` 位于 `unparryable_mobs`，不触发拼刀。
 - [ ] **模组武器**：使用灾变/其他模组带正值 `ATTACK_DAMAGE` 的近战武器（如焚灭者、巨斧），自动识别可拼刀。
+- [ ] **默认关闭前摇星芒提示**：默认 `showParryTelegraph = false`、`enableTelegraphVfx = false`，怪物抬手时不显示白色星芒闪光与 `END_ROD` 粒子提示。
 
 ---
 
@@ -167,18 +171,66 @@
 - [ ] 此时焰魔盾击变为可拼刀，且其他刀砍招式规则仍然保留（`replace: false` 合并生效）。
 - [ ] 删除该测试数据包并再次 `/reload`，恢复“盾击不可拼刀”。
 
-### D2. 配置文件验证
+### D2. 配置文件与 `neo_mod_menu` 游戏内配置界面验证
+- [ ] **游戏内配置界面**：在安装 `neo_mod_menu`（或 NeoForge 原生 Mods 界面）中选中 **Hollow Parry**，点击配置按钮可打开服务端/客户端设置界面并实时保存（含中英文翻译与 Tooltip）。
 - **服务端** `saves/<世界名>/serverconfig/hollow_parry-server.toml`：
   - [ ] `dealDamageOnDirectParry = false`：贴脸拼刀仅抵消攻击，不再对怪物造成伤害。
   - [ ] `horizontalRecoil = 0.0`：关闭水平后坐力（稳定之体手感）。
-  - [ ] `showParryTelegraph = false`：关闭怪物可拼刀窗口白色闪点提示。
+  - [ ] `showParryTelegraph = true`：可重新开启怪物进入拼刀窗口时的白色星芒提示（默认 `false`）。
+  - [ ] `minAttackStrength = 1.0`：默认需蓄力满才能拼刀；冷却中不可拼刀。
 - **客户端** `config/hollow_parry-client.toml`：
   - [ ] `enableClientHitstop = false`：关闭客户端画面定格，仅保留音效、刀光与免伤。
+  - [ ] `enableTelegraphVfx = true`：客户端允许显示白色星芒与 `END_ROD` 前摇粒子提示（默认 `false`，需同时开启服务端 `showParryTelegraph`）。
   - [ ] `enableScreenFlash = false` / `cameraShakeIntensity = 0.0`：关闭屏幕白闪与镜头抖动。
 
 ---
 
-## 7. 联机与稳定性回归检查
+## 7. 原生 NeoForge 事件与 KubeJS 7.2 集成验收
+
+### E1. 原生 NeoForge 事件与公共 API（Java 模组开发）
+- `ParryAttemptEvent`（`NeoForge.EVENT_BUS`，可取消）：拼刀提交前触发，可读取 `player` / `attacker` / `source`（`STRIKE_AFTER_SWING` 或 `ANIMATED_RULE`）/ `directHit` / `attackId` / `windowLabel` / `upcomingStreak`，并可动态修改 `pogo`、`dealDamageOnDirectHit`、`freezeMob`、`hitstopTicks`、`postFreezeInvulnTicks`、`clientHitstopDurationMs`、`horizontalRecoil`、`pogoBounceVelocity`、`mobKnockback`、`clashPoint`。取消时不会取消怪物攻击、不计连拼、不耗空挥冷却。
+- `ParrySuccessEvent`（`NeoForge.EVENT_BUS`，不可取消）：拼刀成功并应用反馈后触发，适合发放 Buff、回血、回耐久、计分或反击。
+- `ParryTelegraphEvent`（`NeoForge.EVENT_BUS`，可取消）：白光闪点提示发送前触发，取消可抑制提示包。
+- `HollowParryAPI`：提供 `isPlayerParryInvulnerable`、`grantParryInvulnerability`、`getParryStreak`、`isMobHitstopFrozen`、`isValidParryWeapon`、`isMobParryable`、`getLoadedAttackRules`、`getEntityAttackRule`。
+
+### E2. KubeJS 7.2 脚本测试（`kubejs/server_scripts/hollow_parry_test.js`）
+```js
+// 1) 拼刀尝试事件（可取消、可按实体 ID 定向过滤）
+HollowParryEvents.parryAttempt('cataclysm:ignis', event => {
+    // 示例：禁用焰魔刺击的直接伤害，但延长无敌帧与顿帧
+    if (event.attackId === 'POKE_ATTACK') {
+        event.setDealDamageOnDirectHit(false)
+        event.setPostFreezeInvulnTicks(8)
+        event.setClientHitstopDurationMs(220)
+    }
+    // 取消拼刀示例：event.cancel()
+})
+
+// 2) 拼刀成功事件（全局监听；event.source 为字符串，event.parrySource 为 ParrySource 枚举）
+HollowParryEvents.parrySuccess(event => {
+    event.player.tell(`拼刀成功! 来源=${event.source}, 攻击者=${event.attackerId}, 连拼=${event.parryStreak}`)
+    if (event.parrySource === ParrySource.ANIMATED_RULE) {
+        // 仅针对数据驱动动画招式（如灾变/Mowzie Boss）
+    }
+    // 读取/调用全局绑定工具（仅 server_scripts 可用）
+    if (HollowParry.getParryStreak(event.player) >= 3) {
+        HollowParry.grantParryInvulnerability(event.player, 10)
+    }
+})
+
+// 3) 白光提示事件（可取消，按实体 ID 过滤）
+HollowParryEvents.parryTelegraph('minecraft:zombie', event => {
+    // 隐藏僵尸白光提示：event.cancel()
+})
+```
+- [ ] 在安装 KubeJS 7.2 的环境下执行 `/reload`，日志无插件加载报错，且 `HollowParryEvents` 与 `HollowParry` / `ParrySource` 全局绑定可用。
+- [ ] 在**未安装 KubeJS** 的环境下启动客户端与服务端，模组正常启动，无 `NoClassDefFoundError`。
+- [ ] 取消 `parryAttempt` 时：僵尸/Boss 攻击正常结算，玩家连拼数与空挥攻击冷却不被消耗。
+- [ ] 取消 `parryTelegraph` 时：目标生物进入拼刀窗口不再出现白色闪点，但仍可正常拼刀。
+
+---
+
+## 8. 联机与稳定性回归检查
 
 - [ ] **多人联机**：玩家 A 拼刀时，只有玩家 A 画面短暂顿帧，玩家 B 画面流畅无卡顿，且 32 格内玩家 B 能听到清脆金属交击声并看到 3D 白色十字刀光。
 - [ ] **存档切换**：退出世界再重新进入（或 `/reload`），无残留僵直怪物、无永久无敌帧泄漏、日志无 Mixin 或反射报错。

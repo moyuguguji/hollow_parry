@@ -130,6 +130,24 @@ public final class ParryWindowMath {
         return playerEyePos.add(forward.scale(forwardDist)).add(0.0, yOffset, 0.0);
     }
 
+    /**
+     * Checks whether both the server-side and client-reported vanilla attack strength scales meet
+     * the minimum threshold required to parry. Using {@code Math.min(server, client)} prevents
+     * both air-swing cooldown desync (server still at 1.0 while client already reset/cooling down)
+     * and client spoofing.
+     */
+    public static boolean meetsAttackStrengthRequirement(
+            float serverStrength,
+            float clientStrength,
+            double minAttackStrength
+    ) {
+        float clampedServer = Float.isFinite(serverStrength) ? Math.max(0.0F, Math.min(1.0F, serverStrength)) : 0.0F;
+        float clampedClient = Float.isFinite(clientStrength) ? Math.max(0.0F, Math.min(1.0F, clientStrength)) : 0.0F;
+        float effective = Math.min(clampedServer, clampedClient);
+        double required = Double.isFinite(minAttackStrength) ? Math.max(0.0, Math.min(1.0, minAttackStrength)) : 1.0;
+        return effective + 1.0E-4F >= required;
+    }
+
     private static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
     }

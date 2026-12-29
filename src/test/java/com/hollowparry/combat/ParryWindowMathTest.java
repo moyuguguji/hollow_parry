@@ -95,4 +95,16 @@ class ParryWindowMathTest {
         Vec3 closeClash = ParryWindowMath.computeClashPoint(eyePos, lookForward, pointBlankMob);
         assertEquals(0.65, closeClash.z, 1.0E-4);
     }
+
+    @Test
+    void attackStrengthRequirementBlocksCooldownAndDesyncAndSpoofing() {
+        assertTrue(ParryWindowMath.meetsAttackStrengthRequirement(1.0F, 1.0F, 1.0));
+        assertFalse(ParryWindowMath.meetsAttackStrengthRequirement(0.95F, 0.95F, 1.0));
+        assertFalse(ParryWindowMath.meetsAttackStrengthRequirement(1.0F, 0.4F, 1.0));
+        assertFalse(ParryWindowMath.meetsAttackStrengthRequirement(0.3F, 1.0F, 1.0));
+        assertFalse(ParryWindowMath.meetsAttackStrengthRequirement(Float.NaN, 1.0F, 1.0));
+        assertFalse(ParryWindowMath.meetsAttackStrengthRequirement(1.0F, Float.NaN, 1.0));
+        assertFalse(ParryWindowMath.meetsAttackStrengthRequirement(-0.2F, 1.0F, 0.5));
+        assertTrue(ParryWindowMath.meetsAttackStrengthRequirement(0.6F, 0.55F, 0.5));
+    }
 }

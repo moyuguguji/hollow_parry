@@ -1,8 +1,8 @@
 package com.hollowparry.combat;
 
+import com.hollowparry.api.ParrySource;
 import com.hollowparry.config.HollowParryConfig;
 import com.hollowparry.mixin.MobAccessor;
-import com.hollowparry.network.HollowParryNetworking;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -62,7 +62,7 @@ public final class SwingTracker {
         if (currentTick >= windowStart && HollowParryConfig.SERVER.showParryTelegraph.get()
                 && ParryManager.isMobParryable(mob)) {
             swing.telegraphSent = true;
-            HollowParryNetworking.sendParryTelegraph(mob);
+            ParryManager.dispatchTelegraph(mob, ParrySource.STRIKE_AFTER_SWING, null, null);
         }
     }
 
@@ -83,7 +83,7 @@ public final class SwingTracker {
                     && ParryWindowMath.isInParryWindow(currentTick, swing.parryWindowStartTick, swing.executeTick)
                     && ParryManager.isMobParryable(mob)) {
                 swing.telegraphSent = true;
-                HollowParryNetworking.sendParryTelegraph(mob);
+                ParryManager.dispatchTelegraph(mob, ParrySource.STRIKE_AFTER_SWING, null, null);
             }
         }
     }
